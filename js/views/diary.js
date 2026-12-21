@@ -1,8 +1,8 @@
 // Diary tab: day summary, meals, water.
-import { html, fmt, today, addDays, parseKey, dateKey, dayLabel, fmtDate, itemNut, sumItems, servingText, MACROS, NUTRIENTS, addNut,
+import { html, useState, num, ML_OZ, fmt, today, addDays, parseKey, dateKey, dayLabel, fmtDate, itemNut, sumItems, servingText, MACROS, NUTRIENTS, addNut,
   mlToDisplay, waterUnit, waterStep, isIOS, isStandalone } from '../lib.js';
 import { db, useDB, getDay, dayTotals, removeEntry, restoreEntry, setWater, copyMeal, setSettings } from '../store.js';
-import { nav, Page, Icon, Ring, Meter, SwipeRow, FoodIcon, toast, actionSheet, confirmDialog } from '../ui.js';
+import { nav, Page, Modal, Field, NumInput, Icon, Ring, Meter, SwipeRow, FoodIcon, toast, actionSheet, confirmDialog } from '../ui.js';
 import { FoodDetail, MacroSplit } from './food.js';
 import { AddFood, MealEditor } from './add.js';
 
@@ -91,13 +91,36 @@ function WaterCard({ date }) {
   const show = v => fmt(mlToDisplay(v, u), 0);
   return html`<section class="card water">
     <span class="water-ic"><${Icon} name="drop" size=${20} /></span>
-    <div class="water-main">
-      <div class="water-head"><h3>Water</h3><span><b>${show(ml)}</b> / ${show(goal)} ${waterUnit(u)}</span></div>
+    <button class="water-main" aria-label="Edit water intake" onClick=${() => nav.open(WaterEdit, { date }, 'modal')}>
+      <div class="water-head"><h3>Water</h3><span><b>${show(ml)}</b> / ${show(goal)} ${waterUnit(u)} <${Icon} name="edit" size=${14} /></span></div>
       <${Meter} value=${ml} max=${goal} color="var(--water)" />
-    </div>
+    </button>
     <button class="round-btn" aria-label="Remove water" disabled=${ml <= 0} onClick=${() => setWater(date, ml - step)}><${Icon} name="minus" size=${18} sw=${2.3} /></button>
     <button class="round-btn fill" aria-label=${`Add ${show(step)} ${waterUnit(u)} of water`} onClick=${() => setWater(date, ml + step)}><${Icon} name="plus" size=${18} sw=${2.3} /></button>
   </section>`;
+}
+
+/** Set an exact water amount for the day, or add a custom amount. */
+function WaterEdit({ date }) {
+  const u = db.settings.units, unit = waterUnit(u);
+  const [v, setV] = useState(String(Math.round(mlToDisplay(getDay(date).water || 0, u))));
+  const n = num(v);
+  const valid = n >= 0 && n < 100000;
+  const steps = u === 'imperial' ? [8, 12, 16, 24] : [250, 330, 500, 750];
+  const save = () => { setWater(date, u === 'imperial' ? n * ML_OZ : n); nav.close(); toast('Water updated'); };
+  return html`<${Modal} title="Water">
+    <div class="form">
+      <${Field} label=${'Total for ' + dayLabel(date).toLowerCase()} suffix=${unit}><${NumInput} value=${v} onInput=${setV} autofocus /><//>
+      <div>
+        <span class="field-label">Add an amount (${unit})</span>
+        <div class="chips flat">
+          ${steps.map(s => html`<button key=${s} class="chip" onClick=${() => setV(String(Math.round(((Number.isFinite(n) ? n : 0) + s) * 10) / 10))}>+${s}</button>`)}
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="margin-top:18px" disabled=${!valid} onClick=${save}>Save</button>
+    <button class="btn btn-ghost" style="margin-top:6px" onClick=${() => setV('0')}>Reset to 0</button>
+  <//>`;
 }
 
 function InstallHint() {

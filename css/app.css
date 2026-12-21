@@ -43,7 +43,8 @@
 
 /* ---------- base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+/* Lock the document itself: only the inner panes scroll, and only vertically. */
+html, body { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; touch-action: pan-y; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   background: var(--bg); color: var(--text); overflow: hidden; overscroll-behavior: none;
@@ -62,7 +63,7 @@ a { color: var(--accent); }
 
 #root { position: relative; height: 100%; max-width: 560px; margin: 0 auto; overflow: hidden; background: var(--bg); }
 .app { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.screen { flex: 1; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: var(--safe-t) 0 calc(96px + var(--safe-b)); }
+.screen { flex: 1; overflow-x: hidden; touch-action: pan-y; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: var(--safe-t) 0 calc(96px + var(--safe-b)); }
 .view { padding: 0 16px; animation: fade .22s ease; }
 @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
 
@@ -200,13 +201,13 @@ a { color: var(--accent); }
 .page-head-side { width: 96px; display: flex; align-items: center; }
 .page-head-side.right { justify-content: flex-end; }
 .page-title { flex: 1; text-align: center; font-size: 17px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.page-body { flex: 1; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 6px 16px 32px; }
+.page-body { flex: 1; overflow-x: hidden; touch-action: pan-y; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 6px 16px 32px; }
 .page-foot { flex: none; padding: 10px 16px calc(12px + var(--safe-b)); background: var(--bg); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 
 .backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, .42); animation: fadein .3s ease; }
 .closing .backdrop { animation: fadeout .26s ease forwards; }
 @keyframes fadein { from { opacity: 0; } } @keyframes fadeout { to { opacity: 0; } }
-.modal-card { position: absolute; left: 0; right: 0; bottom: var(--kb); background: var(--surface); border-radius: 26px 26px 0 0; padding: 8px 18px calc(18px + var(--safe-b)); max-height: calc(100% - var(--safe-t) - var(--kb) - 20px); overflow-y: auto;
+.modal-card { position: absolute; left: 0; right: 0; bottom: var(--kb); background: var(--surface); border-radius: 26px 26px 0 0; padding: 8px 18px calc(18px + var(--safe-b)); max-height: calc(100% - var(--safe-t) - var(--kb) - 20px); overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: contain;
   animation: up .4s var(--ease); transition: bottom .25s var(--ease); }
 .closing .modal-card { animation: down .26s ease-in forwards; }
 .grabber { width: 38px; height: 5px; border-radius: 3px; background: var(--surface-3); margin: 0 auto 12px; }
@@ -251,7 +252,12 @@ input[type="date"].input { line-height: 50px; }
 .seg button.on { background: var(--surface); color: var(--text); font-weight: 650; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .seg-sm button { height: 32px; font-size: 13.5px; }
 .view > .seg { margin-bottom: 14px; }
-.chips { display: flex; gap: 8px; overflow-x: auto; margin: 14px -16px -2px; padding: 0 16px 2px; scrollbar-width: none; }
+.chips.flat { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); overflow: visible; }
+.chips.flat .chip { padding: 0; text-align: center; height: 42px; border-radius: 13px; font-size: 16px; color: var(--text); }
+.water-main { display: block; }
+.water-main:active { opacity: .6; }
+.water-head .ic { display: inline-block; vertical-align: -2px; margin-left: 4px; color: var(--text-3); }
+.chips { display: flex; gap: 8px; overflow-x: auto; touch-action: pan-x; overscroll-behavior-x: contain; margin: 14px -16px -2px; padding: 0 16px 2px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; height: 36px; padding: 0 15px; border-radius: 18px; background: var(--surface-2); font-size: 14.5px; font-weight: 600; color: var(--text-2); }
 .chip.on { background: var(--text); color: var(--bg); }
