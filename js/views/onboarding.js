@@ -1,5 +1,5 @@
 // First-run setup (and "recalculate my targets"): profile → activity → goal → targets.
-import { html, useState, num, fmt, today, computeTargets, ACTIVITY, KG_LB, kgToDisplay, displayToKg, weightUnit, round1, APP_NAME } from '../lib.js';
+import { html, useState, num, fmt, today, computeTargets, GOALS, goalOf, ACTIVITY, KG_LB, kgToDisplay, displayToKg, weightUnit, round1, APP_NAME } from '../lib.js';
 import { db, setProfile, setGoals, setSettings, logWeight, latestWeight } from '../store.js';
 import { Icon, Segmented, Field, NumInput } from '../ui.js';
 
@@ -19,7 +19,7 @@ export function Setup({ onDone, recalc }) {
       cm: p.heightCm ? String(Math.round(p.heightCm)) : '', ft: inches ? String(Math.floor(inches / 12)) : '', inch: inches ? String(Math.round(inches % 12)) : '',
       weight: lw ? String(round1(kgToDisplay(lw.kg, db.settings.units))) : '',
       goalWeight: p.goalWeightKg ? String(round1(kgToDisplay(p.goalWeightKg, db.settings.units))) : '',
-      activity: p.activity || 1.375, goal: p.rateKg < 0 ? 'lose' : p.rateKg > 0 ? 'gain' : 'maintain', pace: 1,
+      activity: p.activity || 1.375, goal: goalOf(p), pace: 1,
     };
   });
   const [t, setT] = useState(null); // editable targets on the last step
@@ -48,8 +48,8 @@ export function Setup({ onDone, recalc }) {
   const weightKg = displayToKg(num(f.weight), units);
   const age = num(f.age);
   const step1ok = age >= 13 && age <= 100 && heightCm >= 100 && heightCm <= 250 && weightKg >= 30 && weightKg <= 350;
-  const rateKg = f.goal === 'maintain' ? 0 : (f.goal === 'lose' ? -1 : 1) * PACES[units][f.pace].v;
-  const profile = { sex: f.sex, age, heightCm, weightKg, activity: f.activity, rateKg };
+  const rateKg = f.goal === 'lose' ? -PACES[units][f.pace].v : f.goal === 'gain' ? PACES[units][f.pace].v : 0;
+  const profile = { sex: f.sex, age, heightCm, weightKg, activity: f.activity, rateKg, goal: f.goal };
 
   const toTargets = () => {
     const c = computeTargets(profile);
@@ -58,7 +58,7 @@ export function Setup({ onDone, recalc }) {
   };
   const finish = () => {
     const gw = num(f.goalWeight);
-    setProfile({ sex: f.sex, age, heightCm, activity: f.activity, rateKg, goalWeightKg: gw > 0 ? displayToKg(gw, units) : null });
+    setProfile({ sex: f.sex, age, heightCm, activity: f.activity, rateKg, goal: f.goal, goalWeightKg: gw > 0 ? displayToKg(gw, units) : null });
     setGoals({ kcal: Math.round(num(t.kcal)), protein: Math.round(num(t.protein)), carbs: Math.round(num(t.carbs)), fat: Math.round(num(t.fat)) });
     if (!lw || Math.abs(lw.kg - weightKg) > 0.05) logWeight(today(), weightKg);
     setSettings({ units, onboarded: true });
@@ -128,12 +128,13 @@ export function Setup({ onDone, recalc }) {
       ${step === 3 && html`
         <p class="setup-sub">You can change this any time.</p>
         <div class="options">
-          ${[['lose', 'Lose weight', 'Eat a little under what you burn'], ['maintain', 'Maintain', 'Stay around your current weight'], ['gain', 'Gain weight', 'Build with a small surplus']].map(([k, label, desc]) =>
+          ${GOALS.map(({ k, label, desc }) =>
             html`<button key=${k} class=${'option' + (f.goal === k ? ' on' : '')} aria-pressed=${f.goal === k} onClick=${() => set('goal')(k)}>
               <div><b>${label}</b><span>${desc}</span></div><i class="radio"><${Icon} name="check" size=${14} sw=${3} /></i>
             </button>`)}
         </div>
-        ${f.goal !== 'maintain' && html`<div class="form" style="margin-top:22px">
+        ${f.goal === 'recomp' && html`<p class="field-hint" style="margin-top:16px">Sets calories about 10% under what you burn and protein near 1 g per pound of body weight. The muscle comes from lifting — the targets support it.</p>`}
+        ${(f.goal === 'lose' || f.goal === 'gain') && html`<div class="form" style="margin-top:22px">
           <div><span class="field-label">Pace per week</span>
             <${Segmented} value=${f.pace} onChange=${set('pace')} options=${PACES[units].map((x, i) => ({ value: i, label: x.label }))} />
             <span class="field-hint">${f.pace <= 1 ? 'A steady pace that’s easier to stick with.' : 'Faster, but harder to keep up.'}</span></div>

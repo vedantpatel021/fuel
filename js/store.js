@@ -199,6 +199,34 @@ export function streak() {
   return n;
 }
 
+/**
+ * Work out what the user actually burns per day from their own logs:
+ *   burn = average calories eaten − (weight change × 7700 kcal per kg) / days
+ * Uses the last `windowDays` complete days (today is skipped — it isn't finished yet). Days under
+ * 800 kcal are treated as partly logged and ignored. Weight change is the least-squares slope of the
+ * weigh-ins, so one odd reading doesn't swing the result.
+ */
+export const BURN_NEEDS = { days: 10, weighIns: 4, span: 10 };
+export function estimateBurn(windowDays = 28) {
+  const end = addDays(today(), -1), start = addDays(end, -(windowDays - 1));
+  const eaten = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) { const k = dayTotals(d).kcal; if (k >= 800) eaten.push(k); }
+  const ws = db.weights.filter(w => w.date >= start);
+  const x = ws.map(w => Math.round((new Date(w.date + 'T12:00') - new Date(start + 'T12:00')) / 864e5));
+  const span = ws.length ? x[x.length - 1] - x[0] : 0;
+  const out = { logged: eaten.length, weighIns: ws.length, span, windowDays,
+    ready: eaten.length >= BURN_NEEDS.days && ws.length >= BURN_NEEDS.weighIns && span >= BURN_NEEDS.span };
+  if (!out.ready) return out;
+  const n = ws.length, mx = x.reduce((a, b) => a + b, 0) / n, my = ws.reduce((a, w) => a + w.kg, 0) / n;
+  let sxy = 0, sxx = 0;
+  ws.forEach((w, i) => { sxy += (x[i] - mx) * (w.kg - my); sxx += (x[i] - mx) ** 2; });
+  const slope = sxx ? sxy / sxx : 0; // kg per day
+  out.avgIntake = eaten.reduce((a, b) => a + b, 0) / eaten.length;
+  out.kgPerWeek = slope * 7;
+  out.tdee = Math.min(6000, Math.max(1000, out.avgIntake - slope * 7700));
+  return out;
+}
+
 // ---------- backup ----------
 export function exportData() {
   const data = {};

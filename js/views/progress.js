@@ -1,9 +1,55 @@
 // Progress tab: calorie history, averages, macro split, daily breakdown.
-import { html, useState, fmt, today, addDays, parseKey, fmtDate, dayLabel, MACROS } from '../lib.js';
-import { db, useDB, getDay, dayTotals, streak } from '../store.js';
-import { Segmented, Icon, Empty } from '../ui.js';
+import { html, useState, fmt, today, addDays, parseKey, fmtDate, dayLabel, MACROS, GOALS, goalOf, targetsFromBurn, formulaBurn, kgToDisplay, weightUnit } from '../lib.js';
+import { db, useDB, getDay, dayTotals, streak, estimateBurn, BURN_NEEDS, latestWeight, setGoals } from '../store.js';
+import { Segmented, Icon, Empty, Meter, toast, confirmDialog } from '../ui.js';
 import { BarChart } from '../charts.js';
 import { MacroSplit } from './food.js';
+
+/** "What you actually burn", worked out from the user's own food and weight logs. */
+function BurnCard() {
+  const e = estimateBurn(), u = db.settings.units, p = db.profile, lw = latestWeight();
+  if (!e.ready) {
+    const left = [
+      e.logged < BURN_NEEDS.days && `${BURN_NEEDS.days - e.logged} more full day${BURN_NEEDS.days - e.logged === 1 ? '' : 's'} of food`,
+      e.weighIns < BURN_NEEDS.weighIns && `${BURN_NEEDS.weighIns - e.weighIns} more weigh-in${BURN_NEEDS.weighIns - e.weighIns === 1 ? '' : 's'}`,
+      e.weighIns >= BURN_NEEDS.weighIns && e.span < BURN_NEEDS.span && `weigh-ins spread over ${BURN_NEEDS.span - e.span} more day${BURN_NEEDS.span - e.span === 1 ? '' : 's'}`,
+    ].filter(Boolean);
+    return html`<section class="card pad">
+      <div class="card-head"><h3>Your real calorie burn</h3><span class="muted small">not ready yet</span></div>
+      <p class="muted small" style="margin:0 0 12px;line-height:1.45">Once there is enough history, Fuel works out what you actually burn from your own food and weight logs, and checks your targets against it.</p>
+      <div class="burn-need">
+        <div><b>${Math.min(e.logged, BURN_NEEDS.days)}<em>/ ${BURN_NEEDS.days}</em></b><span>full days logged</span><${Meter} value=${e.logged} max=${BURN_NEEDS.days} color="var(--accent-mark)" /></div>
+        <div><b>${Math.min(e.weighIns, BURN_NEEDS.weighIns)}<em>/ ${BURN_NEEDS.weighIns}</em></b><span>weigh-ins</span><${Meter} value=${e.weighIns} max=${BURN_NEEDS.weighIns} color="var(--accent-mark)" /></div>
+      </div>
+      <p class="muted small" style="margin:12px 0 0">Still needed in the last 4 weeks: ${left.join(', ')}.</p>
+    </section>`;
+  }
+  const g = db.goals;
+  const t = targetsFromBurn(e.tdee, { ...p, weightKg: lw.kg });
+  const formula = p.age && p.heightCm ? Math.round(formulaBurn({ ...p, weightKg: lw.kg }) / 10) * 10 : null;
+  const perWeek = kgToDisplay(e.kgPerWeek, u);
+  const trend = Math.abs(perWeek) < 0.05 ? 'held steady' : `${perWeek > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(perWeek), 1)} ${weightUnit(u)} a week`;
+  const differs = Math.abs(t.kcal - g.kcal) >= 75;
+  const goalName = GOALS.find(x => x.k === goalOf(p)).label.toLowerCase();
+  const apply = async () => {
+    const ok = await confirmDialog({
+      title: 'Update your targets?',
+      message: `${fmt(t.kcal)} kcal · protein ${t.protein} g · carbs ${t.carbs} g · fat ${t.fat} g. Based on your goal: ${goalName}.`,
+      confirmLabel: 'Update targets',
+    });
+    if (ok) { setGoals({ kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat }); toast('Targets updated'); }
+  };
+  return html`<section class="card pad">
+    <div class="card-head"><h3>Your real calorie burn</h3><span class="muted small">last ${e.windowDays} days</span></div>
+    <div class="kcal-line" style="margin-bottom:8px"><div><span class="kcal-big">${fmt(Math.round(e.tdee / 10) * 10)}</span><span class="kcal-unit">kcal / day</span></div>
+      ${formula && html`<span class="muted small">Formula guess ${fmt(formula)}</span>`}</div>
+    <p class="muted small" style="margin:0;line-height:1.45">You ate ${fmt(Math.round(e.avgIntake / 10) * 10)} kcal a day on ${e.logged} logged days and your weight ${trend}, across ${e.weighIns} weigh-ins.</p>
+    ${differs
+      ? html`<div class="note" style="margin-top:14px"><span>For your goal (${goalName}) that points to <b style="color:var(--text)">${fmt(t.kcal)} kcal</b>. Your target is ${fmt(g.kcal)}.</span></div>
+          <button class="btn btn-soft" style="margin-top:10px" onClick=${apply}>Update targets to ${fmt(t.kcal)} kcal</button>`
+      : html`<div class="note" style="margin-top:14px"><span>Your ${fmt(g.kcal)} kcal target fits your goal (${goalName}).</span></div>`}
+  </section>`;
+}
 
 const RANGES = [{ value: 7, label: '7 days' }, { value: 30, label: '30 days' }, { value: 90, label: '90 days' }];
 
@@ -48,6 +94,8 @@ export function Progress({ goToDate }) {
       <div class="card-head"><h3>Calories</h3><span class="muted small">per day · kcal</span></div>
       <${BarChart} data=${data} goal=${g.kcal} unit=" kcal" />
     </section>
+
+    <${BurnCard} />
 
     <section class="card pad">
       <div class="card-head"><h3>Average macros</h3><span class="muted small">on logged days</span></div>

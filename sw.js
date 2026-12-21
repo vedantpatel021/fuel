@@ -1,6 +1,6 @@
 // Service worker: makes the app load instantly and work offline.
 // Bump VERSION whenever any file changes so phones pick up the new release.
-const VERSION = 'fuel-v1.0.1';
+const VERSION = 'fuel-v1.0.2';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/lib.js', 'js/store.js', 'js/api.js', 'js/ui.js', 'js/charts.js', 'js/foods-db.js',

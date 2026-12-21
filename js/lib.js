@@ -5,7 +5,7 @@ export {
 } from '../vendor/preact.js';
 
 export const APP_NAME = 'Fuel';
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.0.2';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -102,20 +102,37 @@ export const ACTIVITY = [
   { k: 1.725, label: 'Very active', desc: 'Hard exercise 6–7 days a week' },
   { k: 1.9, label: 'Athlete', desc: 'Physical job or twice-a-day training' },
 ];
-export function computeTargets(p) {
-  const bmr = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'female' ? -161 : 5);
-  const tdee = bmr * (p.activity || 1.375);
-  // rateKg: kg per week, negative to lose. 1 kg of body fat ~ 7700 kcal.
-  const delta = ((p.rateKg || 0) * 7700) / 7;
+export const GOALS = [
+  { k: 'lose', label: 'Lose weight', desc: 'Eat a little under what you burn' },
+  { k: 'recomp', label: 'Build muscle & lose fat', desc: 'Near maintenance with high protein, for people who lift' },
+  { k: 'maintain', label: 'Maintain', desc: 'Stay around your current weight' },
+  { k: 'gain', label: 'Gain weight', desc: 'Build with a small surplus' },
+];
+export const goalOf = p => p.goal || (p.rateKg < 0 ? 'lose' : p.rateKg > 0 ? 'gain' : 'maintain');
+
+/**
+ * Daily calorie + macro targets from a known daily burn.
+ * p: { sex, weightKg, goal, rateKg } — rateKg is kg per week (negative to lose); 1 kg of body fat ~ 7700 kcal.
+ * 'recomp' (build muscle while losing fat) = about 10% under maintenance with the highest protein setting.
+ */
+export function targetsFromBurn(tdee, p) {
+  const goal = goalOf(p);
+  const delta = goal === 'recomp' ? -tdee * 0.1 : goal === 'maintain' ? 0 : ((p.rateKg || 0) * 7700) / 7;
   const floor = p.sex === 'female' ? 1200 : 1500;
   const kcal = Math.max(floor, Math.round((tdee + delta) / 10) * 10);
-  const perKg = p.rateKg < 0 ? 2.0 : p.rateKg > 0 ? 1.8 : 1.6;
+  const perKg = { recomp: 2.1, lose: 2.0, gain: 1.8, maintain: 1.6 }[goal];
   let protein = Math.round((perKg * p.weightKg) / 5) * 5;
   protein = Math.min(protein, Math.round((kcal * 0.4) / 4));
   const fat = Math.round((kcal * 0.27) / 9);
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  return { kcal, protein, carbs, fat, tdee: Math.round(tdee), bmr: Math.round(bmr) };
+  return { kcal, protein, carbs, fat, tdee: Math.round(tdee) };
 }
+/** Formula estimate of daily burn (Mifflin-St Jeor x activity). */
+export function formulaBurn(p) {
+  const bmr = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'female' ? -161 : 5);
+  return bmr * (p.activity || 1.375);
+}
+export const computeTargets = p => targetsFromBurn(formulaBurn(p), p);
 
 export const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
