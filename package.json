@@ -1,0 +1,15 @@
+{
+  "name": "fuel-macro-tracker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Personal macro tracking PWA",
+  "scripts": {
+    "serve": "node tools/serve.mjs"
+  },
+  "devDependencies": {
+    "barcode-detector": "3.2.6",
+    "htm": "3.1.1",
+    "playwright-core": "1.66.1",
+    "preact": "11.3.0"
+  }
+}
